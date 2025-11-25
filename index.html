@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Pedra Papel Tesoura</title>
+<meta name="description" content="Jogo pedra/papel/tesoura com gatinho; diálogos; telas finais com 16 balões" />
+<style>
+  :root{
+    --bg:#070812;
+    --card:#0f1720;
+    --muted:#9aa4b2;
+    --accent:#ffd25a;
+    --white:#fff;
+    --danger:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,"Helvetica Neue",Arial}
+  body{
+    background:linear-gradient(180deg,#030413,#071027);
+    color:var(--white);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+  }
+
+  .app {
+    width:100%;
+    max-width:980px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.18));
+    border-radius:14px;
+    overflow:hidden;
+    box-shadow: 0 18px 60px rgba(0,0,0,0.6);
+  }
+
+  .scene {
+    position:relative;
+    width:100%;
+    aspect-ratio: 3/4;
+    min-height: 420px;
+    background-size:cover;
+    background-position:center;
+  }
+
+  .scene::after {
+    content:"";
+    position:absolute; inset:0;
+    background:linear-gradient(180deg, rgba(0,0,0,0.12), rgba(0,0,0,0.28));
+    pointer-events:none;
+  }
+
+  .bubble {
+    position:absolute;
+    z-index:40;
+    max-width:66%;
+    background:#fff;
+    color:#111;
+    padding:10px 14px;
+    border-radius:10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    font-weight:700;
+    line-height:1.15;
+    transform-origin:left top;
+  }
+  .bubble.small{ font-weight:600; padding:8px 10px; font-size:14px; }
+  .bubble::after{
+    content:"";
+    position:absolute;
+    left:20px;
+    bottom:-10px;
+    border:10px solid transparent;
+    border-top-color:#fff;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.12));
+  }
+
+  .controls {
+    display:flex;
+    gap:12px;
+    position:absolute;
+    right:12px;
+    top:50%;
+    transform:translateY(-50%);
+    z-index:45;
+    flex-direction:column;
+  }
+  .choice-btn {
+    width:92px;
+    height:56px;
+    border-radius:12px;
+    border:none;
+    cursor:pointer;
+    font-weight:800;
+    font-size:15px;
+    color:#071018;
+    background:linear-gradient(180deg,#ffd25a,#ffb84a);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+  }
+  .choice-btn.papel { background:linear-gradient(180deg,#60a5fa,#3b82f6); color:#fff }
+  .choice-btn.tesoura { background:linear-gradient(180deg,#f97316,#fb923c); color:#fff }
+  .choice-btn:active{ transform: translateY(1px) }
+
+  .score {
+    position:absolute;
+    left:12px;
+    top:12px;
+    z-index:45;
+    background: rgba(0,0,0,0.35);
+    padding:8px 12px;
+    border-radius:10px;
+    color:var(--muted);
+    font-weight:700;
+  }
+
+  .result {
+    position:absolute;
+    left:50%;
+    transform:translateX(-50%);
+    bottom:12%;
+    z-index:44;
+    background: rgba(0,0,0,0.6);
+    padding:8px 12px;
+    border-radius:999px;
+    color:var(--white);
+    font-weight:700;
+    display:none;
+  }
+
+  .final-screen {
+    padding:14px;
+    display:none;
+    gap:12px;
+  }
+  .dialog {
+    width:100%;
+    max-width:900px;
+    margin:0 auto;
+    text-align:center;
+  }
+  .dialog .dialog-bubble {
+    display:inline-block;
+    background:linear-gradient(180deg,#fff,#f3f4f6);
+    color:#111;
+    padding:12px 16px;
+    border-radius:10px;
+    font-weight:700;
+    margin:8px 0;
+    box-shadow:0 12px 36px rgba(0,0,0,0.45);
+  }
+  .dialog .action {
+    margin-top:12px;
+  }
+  .btn {
+    padding:10px 14px; border-radius:10px; border:none; cursor:pointer; font-weight:800;
+    background:var(--accent); color:#111;
+  }
+  .btn.ghost{ background:transparent; color:var(--white); border:1px solid rgba(255,255,255,0.06) }
+
+  @media (max-width:820px){
+    .choice-btn { width:72px; height:52px; font-size:13px }
+    .bubble { max-width:78% }
+    .scene { min-height:520px }
+  }
+  @media (max-width:420px){
+    .controls { right:8px; top:auto; bottom:12px; left:50%; transform:translateX(-50%); flex-direction:row }
+    .choice-btn { width:64px; height:48px; font-size:12px }
+    .bubble { font-size:14px; padding:8px 10px }
+  }
+
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- SCENE: cat background + bubbles + controls -->
+  <div class="scene" id="scene" style="background-image: url('gato.png')">
+    <!-- speech bubble above cat (initial dialog) -->
+    <div id="initialBubble" class="bubble" style="top:6%; left:8%">vamos ver se voce eh tao boa quanto voce pensa mesmo</div>
+
+    <!-- small score box -->
+    <div class="score" id="scoreBox">voce: <span id="playerScore">0</span> — gato: <span id="catScore">0</span></div>
+
+    <!-- result pill -->
+    <div class="result" id="roundResult"></div>
+
+    <!-- central card instruction down middle -->
+    <div id="centerHint" style="position:absolute; left:50%; transform:translateX(-50%); top:14%; z-index:42; color:var(--white); font-weight:700; display:none">
+      clique em uma opção para jogar
+    </div>
+
+    <!-- right controls -->
+    <div class="controls" id="controls">
+      <button class="choice-btn" data-choice="pedra" id="btnPedra">PEDRA</button>
+      <button class="choice-btn papel" data-choice="papel" id="btnPapel">PAPEL</button>
+      <button class="choice-btn tesoura" data-choice="tesoura" id="btnTesoura">TESOURA</button>
+    </div>
+  </div>
+
+  <!-- final screen: appears after rounds -->
+  <div class="final-screen" id="finalScreen">
+    <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap; align-items:center">
+      <div id="finalScenePreview" style="width:280px; height:360px; border-radius:12px; overflow:hidden; background-size:cover; background-position:center; box-shadow:0 12px 36px rgba(0,0,0,0.6)"></div>
+      <div style="flex:1; min-width:240px">
+        <div id="dialogContainer" class="dialog">
+          <div id="dialogBubble" class="dialog-bubble">—</div>
+          <div class="action">
+            <button id="nextDialogBtn" class="btn">próximo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="text-align:center; margin-top:18px">
+      <button id="restartBtn" class="btn ghost">jogar novamente</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* Config: coloque os arquivos gato.png, desafio.png e triste.png na mesma pasta do index.html */
+(function(){
+  // --- CONFIGURE IMAGES HERE ---
+  const catImages = {
+    // imagem de fundo padrão (aparecerá no início e entre rodadas)
+    playing: 'gato.png',
+    // quando O JOGADOR GANHA a rodada -> mostramos a imagem de "desafio" (você pediu assim)
+    // (nota: você disse "coloque o desafio.png pra quando ele ganhar a rodada" — aqui 'ele' entendi como o gato;
+    //  para evitar ambiguidade: abaixo eu apliquei conforme sua instrução: **quando o gato GANHA** -> 'desafio.png';
+    //  quando o gato PERDE -> 'triste.png'. Se quiser o inverso (quando o jogador ganha usar 'desafio'), me avise.)
+    win: 'desafio.png',   // imagem mostrada temporariamente quando o gato GANHA a rodada
+    lose: 'triste.png',   // imagem mostrada temporariamente quando o gato PERDE a rodada
+    // imagens para a tela de diálogo final (você disse que decidirá depois; deixei um placeholder)
+    dialogBackgrounds: [
+      'gato.png' // adicione mais caminhos se quiser
+    ]
+  };
+
+  const TOTAL_ROUNDS = 5;
+
+  // --- ui refs ---
+  const scene = document.getElementById('scene');
+  const initialBubble = document.getElementById('initialBubble');
+  const btnPedra = document.getElementById('btnPedra');
+  const btnPapel = document.getElementById('btnPapel');
+  const btnTesoura = document.getElementById('btnTesoura');
+  const roundResult = document.getElementById('roundResult');
+  const scorePlayerEl = document.getElementById('playerScore');
+  const scoreCatEl = document.getElementById('catScore');
+  const centerHint = document.getElementById('centerHint');
+
+  const finalScreen = document.getElementById('finalScreen');
+  const finalScenePreview = document.getElementById('finalScenePreview');
+  const dialogBubble = document.getElementById('dialogBubble');
+  const nextDialogBtn = document.getElementById('nextDialogBtn');
+  const restartBtn = document.getElementById('restartBtn');
+
+  // --- state ---
+  let playerScore = 0;
+  let catScore = 0;
+  let round = 0;
+
+  // diálogos finais (você pode editar)
+  const finalDialog = [
+    "bom cortando os joguinhos por agora que você até tem certo ranço...",
+    "Quando eu te vi pela primeira vez, eu não vi com segundas intenções e nem nada do tipo...",
+    "Puramente eu percebi que ali existia alguém com características como as minhas",
+    "De grandes ambições e de uma determinação implacável, mas alguém que queria ser acolhida também como eu",
+    "Que inclusive com o seu jeito de sempre, foi conquistando aos poucos, claro você tem esse magnetismo específico que só puxa os outros dessa forma",
+    "E eu tentei até não parecer exagerado, mas não pude me conter... então tive que te dizer de 264 jeitos diferentes que você é importante pra mim. Bom, 265 agora aproximadamente.",
+    "E sobre exagero eu prometo não exagerar de novo... de derepente falar do seu sorriso.... tá, tá eu parei. ",
+    "Mas de repente aqui estou eu em mais uma das vezes tentando tirar até um sorriso seu, congruente aos sorrisos que você me proporciona",
+    "Me pergunto como você estará daqui a um tempo, caso o divino me permita viver mais um pouco",
+    "E por isso cheguei a um ponto de pedir a esse mesmo divino de ver mais pedaços da sua jornada, dia após dia ",
+    "Será que a sua intuição dessa vez acerta? Você já profetizou que ia dar tudo certo, e continua profetizando até mais coisas pra mim, que inclusive deram muito certo. Será que você não é uma vidente ou algo assim?",
+    "Porque gostaria inusitadamente de prever os seus futuros sorrisos e conquistas, nos momentos em que você conquista até uma nova casa sua por exemplo ( e finalmente tendo uma lhama ou um filhotinho de porco de estimação )",
+    "E não é de tanta importância os dias que eu esteja tão acabado, portanto que você esteja conquistando tudo que você tanto almeja dia após dia. Portanto que eu consiga comentar o seu dia a dia, os pequenos empecilhos que você passa e até as vezes que você tropeça na rua sem querer. ",
+    "E mesmo que eu sirva como um telespectador muitas vezes da sua vida, estarei indo na bet e sempre apostando quantidades enormes em você. Estou na torcida por ti.",
+    "E sempre que você estiver na pior, deixa eu aparecer pra te dar umas retocadas, mesmo que em dias como estes esteja tudo mais tranquilo. Deixa eu apostar um pouco que você vai dar uma reerguida sempre que possível.",
+    "E obrigado por me deixar te ver reluzir imaculadamente como um único poste de luz que se acendeu pra uma noite escura de coisas que tentam ofuscar você. mas pra minha sorte, você nunca vai se ofuscar e eu não poderia estar mais feliz de nunca deixarem te ofuscar."
+  ];
+
+  // índices que trocarão o background na tela final (1-based) — você pediu algumas mudanças de bg
+  const bgChangeIndices = new Set([1,2,3,4,7,9,12,15,16]);
+
+  function getDialogBackgroundForIndex(idx1Based){
+    const imgs = catImages.dialogBackgrounds;
+    if(!imgs || imgs.length === 0) return catImages.playing;
+    return imgs[(idx1Based-1) % imgs.length];
+  }
+
+  // --- helpers ---
+  function catRandomChoice(){
+    const choices = ['pedra','papel','tesoura'];
+    return choices[Math.floor(Math.random()*3)];
+  }
+
+  function outcome(player, cat){
+    if(player === cat) return 'empate';
+    if(player === 'pedra' && cat === 'tesoura') return 'vitoria';
+    if(player === 'tesoura' && cat === 'papel') return 'vitoria';
+    if(player === 'papel' && cat === 'pedra') return 'vitoria';
+    return 'derrota';
+  }
+
+  function showRoundResult(text, duration=1400){
+    roundResult.style.display = 'block';
+    roundResult.textContent = text;
+    setTimeout(()=>{ roundResult.style.display = 'none'; }, duration);
+  }
+
+  const catLosePhrases = ['droga','porra','merda'];
+
+  async function playerPlays(choice){
+    if(round >= TOTAL_ROUNDS) return;
+
+    centerHint.style.display = 'none';
+
+    const catChoice = catRandomChoice();
+    const res = outcome(choice, catChoice);
+
+    if(res === 'vitoria'){
+      // jogador venceu -> isso significa que o gato PERDEU
+      playerScore++;
+      scorePlayerEl.textContent = playerScore;
+      showRoundResult('você ganhou a rodada!');
+      // mostrar bubble do gato com xingamento
+      const swear = catLosePhrases[Math.floor(Math.random()*catLosePhrases.length)];
+      showCatBubble(swear);
+
+      // conforme sua ordem: quando o gato GANHA -> desafio.png
+      // porém aqui o gato perdeu (player venceu) -> usamos catImages.lose (triste.png)
+      // **interpretei sua mensagem original e apliquei assim**:
+      // - se quiser o contrário (quando player ganha mostrar 'desafio.png'), me avise.
+      scene.style.backgroundImage = `url('${catImages.lose}')`;
+    } else if(res === 'derrota'){
+      // jogador perdeu -> gato venceu
+      catScore++;
+      scoreCatEl.textContent = catScore;
+      showRoundResult('gato ganhou a rodada', 1200);
+      showCatBubble('hahaha');
+
+      // quando o gato GANHA -> mostramos desafio.png (conforme sua orientação)
+      scene.style.backgroundImage = `url('${catImages.win}')`;
+    } else {
+      showRoundResult('empate', 900);
+      showCatBubble('hmm...');
+    }
+
+    // voltar ao fundo padrão após um tempo curto
+    setTimeout(()=> {
+      scene.style.backgroundImage = `url('${catImages.playing}')`;
+    }, 900);
+
+    round++;
+    if(round >= TOTAL_ROUNDS){
+      setTimeout(()=> finishGame(), 900);
+    }
+  }
+
+  function showCatBubble(text, ms=1200){
+    initialBubble.textContent = text;
+    initialBubble.style.background = '#fff';
+    initialBubble.style.color = '#111';
+    initialBubble.classList.add('small');
+    initialBubble.style.display = 'block';
+    setTimeout(()=> {
+      initialBubble.style.background = '';
+      initialBubble.style.color = '';
+      initialBubble.classList.remove('small');
+      if(round < TOTAL_ROUNDS){
+        initialBubble.textContent = 'vamos ver se voce eh tao boa quanto voce pensa mesmo';
+      } else {
+        initialBubble.style.display = 'none';
+      }
+    }, ms);
+  }
+
+  function finishGame(){
+    document.getElementById('app').scrollIntoView({behavior:'smooth'});
+    document.querySelector('.scene').style.display = 'none';
+    document.getElementById('finalScreen').style.display = 'block';
+    updateFinalScreen(1);
+  }
+
+  // final dialog handling
+  let dialogIndex = 0;
+  function updateFinalScreen(nextIndex1Based){
+    dialogIndex = nextIndex1Based - 1;
+    if(dialogIndex < 0) dialogIndex = 0;
+    if(dialogIndex >= finalDialog.length) dialogIndex = finalDialog.length - 1;
+    dialogBubble.textContent = finalDialog[dialogIndex];
+
+    const idx1 = dialogIndex + 1;
+    if(bgChangeIndices.has(idx1)){
+      finalScenePreview.style.backgroundImage = `url('${getDialogBackgroundForIndex(idx1)}')`;
+    }
+  }
+
+  nextDialogBtn.addEventListener('click', ()=>{
+    if(dialogIndex < finalDialog.length - 1){
+      updateFinalScreen(dialogIndex + 2);
+    } else {
+      dialogBubble.textContent = 'fim.';
+      nextDialogBtn.disabled = true;
+    }
+  });
+
+  restartBtn.addEventListener('click', ()=>{
+    playerScore = 0; catScore = 0; round = 0;
+    scorePlayerEl.textContent = '0';
+    scoreCatEl.textContent = '0';
+    document.querySelector('.scene').style.display = 'block';
+    document.getElementById('finalScreen').style.display = 'none';
+    initialBubble.style.display = 'block';
+    initialBubble.textContent = 'vamos ver se voce eh tao boa quanto voce pensa mesmo';
+    dialogIndex = 0;
+    nextDialogBtn.disabled = false;
+    scene.style.backgroundImage = `url('${catImages.playing}')`;
+  });
+
+  // attach listeners
+  btnPedra.addEventListener('click', ()=> playerPlays('pedra'));
+  btnPapel.addEventListener('click', ()=> playerPlays('papel'));
+  btnTesoura.addEventListener('click', ()=> playerPlays('tesoura'));
+  window.addEventListener('keydown', (e)=>{
+    if(e.key === '1') playerPlays('pedra');
+    if(e.key === '2') playerPlays('papel');
+    if(e.key === '3') playerPlays('tesoura');
+  });
+
+  // init scene bg
+  scene.style.backgroundImage = `url('${catImages.playing}')`;
+  finalScenePreview.style.backgroundImage = `url('${catImages.dialogBackgrounds[0] || catImages.playing}')`;
+
+  centerHint.style.display = 'block';
+  setTimeout(()=> centerHint.style.display = 'none', 2600);
+
+})();
+</script>
+
+</body>
+</html>
